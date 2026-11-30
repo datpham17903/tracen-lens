@@ -1,0 +1,65 @@
+name: build
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+# Read-only by default; the release step opts into write below.
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    permissions:
+      # Needed only by the release step, which runs on tags.
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+      - run: cargo build --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tracen_lens
+          path: target/release/tracen_lens.dll
+
+      # A release is only cut for an explicit v* tag, never for a branch push.
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          Hachimi Edge plugin that adds passive UI quality-of-life overlays to
+          Umamusume:
+          - Exact numeric **Parent Affinity** displayed next to the △ / ○ / ◎ icon
+            in Legacy/Parent selection (and on Affinity-sorted parent cards).
+          - Exact **Career Energy (`current / max`)** centered inside the 7-color
+            energy bar (automatically re-centered on max-energy growth) with live
+            `+/-` preview delta when hovering or selecting trainings.
+          - **Compact Sparks View** in both the 2-parent Sparks List and
+            1-parent Sparks Detail tree, deduplicating White Sparks per parent
+            with `P/G1/G2` breakdowns so Sparks fit without scrolling.
+
+          ## Install
+
+          1. Put `tracen_lens.dll` in the game's `hachimi` folder.
+          2. Add it to `hachimi\config.json`:
+             `{ "load_libraries": ["hachimi\\tracen_lens.dll"] }`
+          3. Restart the game. All overlays are enabled by default and can be
+             toggled or adjusted in the Hachimi menu under **Tracen Lens**.
+          NOTES
+          gh release create "$GITHUB_REF_NAME" \
+            target/release/tracen_lens.dll \
+            --title "Tracen Lens $GITHUB_REF_NAME" \
+            --notes-file notes.md

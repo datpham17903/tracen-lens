@@ -1,0 +1,23 @@
+# Rust
+/target
+**/*.rs.bk
+# Cargo.lock IS committed: this crate ships a binary .dll, so builds must be reproducible.
+
+# plugin build output
+*.dll
+*.pdb
+
+# editor / os
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# game data / RE artifacts (never commit; huge + ToS)
+*.mdb
+*.memdump*
+dump*.cs
+/uma_runtime/
+
+# internal design/RE docs — kept local only, not published
+/docs/
